@@ -1,0 +1,435 @@
+import { Button, VerticalBox, HorizontalBox, ScrollView, Palette, LineEdit } from "std-widgets.slint";
+
+export struct UiStrings {
+    search-placeholder: string,
+    settings-title: string,
+    theme-label: string,
+    theme-follow-system: string,
+    theme-light: string,
+    theme-dark: string,
+    language-label: string,
+    lang-zh-cn: string,
+    lang-zh-tw: string,
+    lang-en: string,
+}
+
+export struct TokenEntry {
+    id: string,
+    name: string,
+    issuer: string,
+    code: string,
+    code-fmt: string,
+    next-code-fmt: string,
+    progress: float,
+    seconds-left: int,
+    timer-path: string,
+    icon-r: int,
+    icon-g: int,
+    icon-b: int,
+    icon-glyph: string,
+    title-text: string,
+    account-paren: string,
+}
+
+component TokenRow {
+    in property <TokenEntry> entry;
+    callback copy_clicked();
+    callback copy_next_clicked();
+
+    min-height: 92px;
+    preferred-height: 92px;
+
+    VerticalBox {
+        spacing: 0px;
+
+        HorizontalBox {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 14px;
+            padding-bottom: 14px;
+            spacing: 14px;
+            alignment: center;
+
+            Rectangle {
+                width: 48px;
+                height: 48px;
+                border-radius: self.width / 2;
+                background: rgb(entry.icon-r, entry.icon-g, entry.icon-b);
+                VerticalBox {
+                    alignment: center;
+                    Text {
+                        text: entry.icon-glyph;
+                        font-size: 13px;
+                        font-weight: 600;
+                        color: Palette.foreground;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+
+            VerticalBox {
+                horizontal-stretch: 1;
+                spacing: 8px;
+                alignment: start;
+
+                if entry.account-paren != "": HorizontalBox {
+                    spacing: 0px;
+                    alignment: start;
+                    Text {
+                        text: entry.title-text;
+                        font-size: 16px;
+                        font-weight: 700;
+                        color: Palette.foreground;
+                        overflow: elide;
+                        horizontal-stretch: 0;
+                    }
+                    Text {
+                        text: " (" + entry.account-paren + ")";
+                        font-size: 13px;
+                        font-weight: 400;
+                        color: Palette.foreground;
+                        opacity: 0.55;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                }
+                if entry.account-paren == "": Text {
+                    text: entry.title-text;
+                    font-size: 16px;
+                    font-weight: 700;
+                    color: Palette.foreground;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+
+                HorizontalBox {
+                    spacing: 6px;
+                    alignment: center;
+
+                    TouchArea {
+                        clicked => { copy_clicked(); }
+                        Text {
+                            text: entry.code-fmt;
+                            font-size: 26px;
+                            font-weight: 700;
+                            letter-spacing: 0.5px;
+                            color: Palette.foreground;
+                        }
+                    }
+
+                    Text {
+                        text: "←";
+                        font-size: 18px;
+                        font-weight: 600;
+                        color: Palette.accent-background;
+                    }
+
+                    TouchArea {
+                        clicked => { copy_next_clicked(); }
+                        Text {
+                            text: entry.next-code-fmt;
+                            font-size: 26px;
+                            font-weight: 400;
+                            letter-spacing: 0.5px;
+                            color: Palette.foreground;
+                            opacity: 0.45;
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                width: 48px;
+                height: 48px;
+                VerticalBox {
+                    alignment: center;
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        Path {
+                            width: 100%;
+                            height: 100%;
+                            viewbox-width: 44;
+                            viewbox-height: 44;
+                            commands: "M 22 4 A 18 18 0 1 1 21.99 4";
+                            stroke: Palette.border;
+                            stroke-width: 3px;
+                            fill: transparent;
+                        }
+                        Path {
+                            width: 100%;
+                            height: 100%;
+                            viewbox-width: 44;
+                            viewbox-height: 44;
+                            commands: entry.timer-path;
+                            stroke: Palette.accent-background;
+                            stroke-width: 3px;
+                            fill: transparent;
+                        }
+                        Text {
+                            text: entry.seconds-left;
+                            font-size: 15px;
+                            font-weight: 600;
+                            color: Palette.foreground;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            width: parent.width;
+                            height: parent.height;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Palette.border;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "2FA";
+    width: 500px;
+    height: 640px;
+    background: Palette.background;
+
+    in-out property <ColorScheme> theme-preference <=> Palette.color-scheme;
+    in-out property <bool> settings-visible: false;
+
+    in property <[TokenEntry]> tokens;
+    in property <UiStrings> ui-text: {
+        search-placeholder: "",
+        settings-title: "",
+        theme-label: "",
+        theme-follow-system: "",
+        theme-light: "",
+        theme-dark: "",
+        language-label: "",
+        lang-zh-cn: "",
+        lang-zh-tw: "",
+        lang-en: "",
+    };
+    in-out property <int> language-index: 0;
+
+    callback scan_qr_clicked();
+    callback add_manual_clicked();
+    callback settings_clicked();
+    callback theme_changed();
+    callback language_changed(int);
+    callback copy_token(string);
+    callback copy_next_token(string);
+    callback delete_token(string);
+    callback search_changed(string);
+
+    in-out property <string> search-text: "";
+
+    VerticalBox {
+        padding: 0px;
+
+        if !root.settings-visible: VerticalBox {
+            VerticalBox {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 8px;
+                padding-bottom: 12px;
+                spacing: 0px;
+
+                Rectangle {
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: Palette.border;
+                    background: Palette.alternate-background;
+                    horizontal-stretch: 1;
+                    HorizontalBox {
+                        LineEdit {
+                            placeholder-text: root.ui-text.search-placeholder;
+                            text <=> root.search-text;
+                            edited(t) => { root.search_changed(t); }
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 12px;
+                }
+
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalBox {
+                        alignment: start;
+                        spacing: 0px;
+                        for entry[i] in tokens: TokenRow {
+                            entry: entry;
+                            copy_clicked => { copy_token(entry.id); }
+                            copy_next_clicked => { copy_next_token(entry.id); }
+                        }
+                    }
+                }
+            }
+
+            // 顶栏
+            HorizontalBox {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 10px;
+                padding-bottom: 6px;
+                alignment: space-between;
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                HorizontalBox {
+                    horizontal-stretch: 1;
+                    alignment: end;
+                    spacing: 8px;
+                    HorizontalBox {
+                        spacing: 8px;
+                        Button {
+                            text: "";
+                            icon: @image-url("icons/settings.svg");
+                            primary: true;
+                            min-width: 36px;
+                            min-height: 36px;
+                            clicked => { settings_clicked(); }
+                        }
+                        Button {
+                            text: "";
+                            icon: @image-url("icons/qr.svg");
+                            primary: true;
+                            min-width: 36px;
+                            min-height: 36px;
+                            clicked => { scan_qr_clicked(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.settings-visible: VerticalBox {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 10px;
+            padding-bottom: 16px;
+            spacing: 0px;
+            vertical-stretch: 1;
+
+            HorizontalBox {
+                spacing: 8px;
+                alignment: start;
+                Button {
+                    icon: @image-url("icons/back.svg");
+                    min-width: 36px;
+                    min-height: 36px;
+                    clicked => { root.settings-visible = false; }
+                }
+                Text {
+                    text: root.ui-text.settings-title;
+                    font-size: 18px;
+                    font-weight: 700;
+                    color: Palette.foreground;
+                    vertical-alignment: center;
+                }
+            }
+
+            Rectangle {
+                height: 16px;
+            }
+
+            Text {
+                text: root.ui-text.theme-label;
+                font-size: 13px;
+                font-weight: 600;
+                color: Palette.foreground;
+                opacity: 0.75;
+            }
+
+            Rectangle {
+                height: 8px;
+            }
+
+            VerticalBox {
+                spacing: 8px;
+                Button {
+                    text: root.ui-text.theme-follow-system;
+                    primary: root.theme-preference == ColorScheme.unknown;
+                    horizontal-stretch: 1;
+                    clicked => {
+                        root.theme-preference = ColorScheme.unknown;
+                        theme_changed();
+                    }
+                }
+                Button {
+                    text: root.ui-text.theme-light;
+                    primary: root.theme-preference == ColorScheme.light;
+                    horizontal-stretch: 1;
+                    clicked => {
+                        root.theme-preference = ColorScheme.light;
+                        theme_changed();
+                    }
+                }
+                Button {
+                    text: root.ui-text.theme-dark;
+                    primary: root.theme-preference == ColorScheme.dark;
+                    horizontal-stretch: 1;
+                    clicked => {
+                        root.theme-preference = ColorScheme.dark;
+                        theme_changed();
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 20px;
+            }
+
+            Text {
+                text: root.ui-text.language-label;
+                font-size: 13px;
+                font-weight: 600;
+                color: Palette.foreground;
+                opacity: 0.75;
+            }
+
+            Rectangle {
+                height: 8px;
+            }
+
+            VerticalBox {
+                spacing: 8px;
+                Button {
+                    text: root.ui-text.lang-zh-cn;
+                    primary: root.language-index == 0;
+                    horizontal-stretch: 1;
+                    clicked => {
+                        root.language-index = 0;
+                        language_changed(0);
+                    }
+                }
+                Button {
+                    text: root.ui-text.lang-zh-tw;
+                    primary: root.language-index == 1;
+                    horizontal-stretch: 1;
+                    clicked => {
+                        root.language-index = 1;
+                        language_changed(1);
+                    }
+                }
+                Button {
+                    text: root.ui-text.lang-en;
+                    primary: root.language-index == 2;
+                    horizontal-stretch: 1;
+                    clicked => {
+                        root.language-index = 2;
+                        language_changed(2);
+                    }
+                }
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+            }
+        }
+    }
+}

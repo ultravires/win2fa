@@ -1,0 +1,28 @@
+[package]
+name = "win2fa"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Security_Cryptography",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Foundation",
+    "Win32_System_SystemInformation",
+    "Win32_System_Memory",
+    "Win32_System_DataExchange",
+] }
+slint = "1.9"
+rxing = "0.6"
+fast_qr = { version = "0.12", features = ["svg"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+base32 = "0.5"
+image = { version = "0.25", features = ["png"] }
+anyhow = "1.0"
+url = "2.5"
+uuid = { version = "1.0", features = ["v4"] }
+
+[build-dependencies]
+slint-build = "1.9"
